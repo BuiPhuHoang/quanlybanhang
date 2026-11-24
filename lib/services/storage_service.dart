@@ -214,7 +214,7 @@ class StorageService {
       product ??= productByCode[_normalizeCode(item.productCode)];
       if (product == null) continue;
 
-      product.stock = (product.stock + item.quantity).clamp(0, 999999);
+      product.stock = (product.stock + item.quantity).clamp(0, 999999).toDouble();
       if (item.importPrice > 0) {
         product.costPrice = item.importPrice;
       }
@@ -243,7 +243,7 @@ class StorageService {
       product ??= productByCode[_normalizeCode(item.productCode)];
       if (product == null) continue;
 
-      product.stock = (product.stock - item.quantity).clamp(0, 999999);
+      product.stock = (product.stock - item.quantity).clamp(0, 999999).toDouble();
       changed = true;
     }
 
@@ -264,10 +264,10 @@ class StorageService {
     return 'PN${next.toString().padLeft(6, '0')}';
   }
 
-  static Future<void> updateProductStock(String productId, int quantitySold) async {
+  static Future<void> updateProductStock(String productId, double quantitySold) async {
     final product = getProductById(productId);
     if (product != null) {
-      product.stock = (product.stock - quantitySold).clamp(0, 999999);
+      product.stock = (product.stock - quantitySold).clamp(0, 999999).toDouble();
       await updateProduct(product);
     }
   }

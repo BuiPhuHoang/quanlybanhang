@@ -4,7 +4,7 @@ class SaleItem {
   final String productCode;
   final String unit;
   double price;
-  int quantity;
+  double quantity;
   double get total => price * quantity;
 
   SaleItem({
@@ -34,11 +34,11 @@ class SaleItem {
       productCode: map['productCode'] as String,
       unit: map['unit'] as String? ?? 'cái',
       price: (map['price'] as num).toDouble(),
-      quantity: map['quantity'] as int,
+      quantity: (map['quantity'] as num).toDouble(),
     );
   }
 
-  SaleItem copyWith({double? price, int? quantity}) {
+  SaleItem copyWith({double? price, double? quantity}) {
     return SaleItem(
       productId: productId,
       productName: productName,

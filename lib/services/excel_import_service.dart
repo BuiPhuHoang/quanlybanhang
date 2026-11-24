@@ -202,7 +202,7 @@ class ExcelImportService {
         }
         existingCodes.add(uniqueCode);
 
-        final stock = _parseInt(stockRaw) ?? 0;
+        final stock = _parseDouble(stockRaw) ?? 0;
         final imagePath = _pickFirstImageUrl(imageRaw?.toString());
 
         products.add(Product(
@@ -242,12 +242,11 @@ class ExcelImportService {
     return double.tryParse(s);
   }
 
-  static int? _parseInt(dynamic value) {
+  static double? _parseDouble(dynamic value) {
     if (value == null) return null;
-    if (value is int) return value;
-    if (value is double) return value.toInt();
-    final s = value.toString().replaceAll(RegExp(r'[^\d-]'), '');
-    return int.tryParse(s);
+    if (value is num) return value.toDouble();
+    final s = value.toString().replaceAll(',', '.').replaceAll(RegExp(r'[^\d.-]'), '');
+    return double.tryParse(s);
   }
 
   static String _normalizeHeader(String value) {

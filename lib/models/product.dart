@@ -4,7 +4,7 @@ class Product {
   String code;
   double price;
   double costPrice;
-  int stock;
+  double stock;
   String unit;
   String? imagePath;
 
@@ -39,7 +39,7 @@ class Product {
       code: map['code'] as String,
       price: (map['price'] as num).toDouble(),
       costPrice: (map['costPrice'] as num?)?.toDouble() ?? 0,
-      stock: map['stock'] as int? ?? 0,
+      stock: (map['stock'] as num?)?.toDouble() ?? 0,
       unit: map['unit'] as String? ?? 'cái',
       imagePath: map['imagePath'] as String?,
     );

@@ -39,7 +39,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       text: _formatPriceForDisplay(widget.product?.costPrice),
     );
     _stockController = TextEditingController(
-      text: widget.product?.stock.toString() ?? '0',
+      text: widget.product == null
+          ? '0'
+          : widget.product!.stock == widget.product!.stock.truncateToDouble()
+              ? widget.product!.stock.toInt().toString()
+              : widget.product!.stock.toString(),
     );
     _unitController = TextEditingController(text: widget.product?.unit ?? 'cái');
     _imagePathController = TextEditingController(text: widget.product?.imagePath ?? '');
@@ -70,7 +74,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       code: _codeController.text.trim(),
       price: parseVndPrice(_priceController.text) ?? 0,
       costPrice: parseVndPrice(_costPriceController.text) ?? 0,
-      stock: int.tryParse(_stockController.text) ?? 0,
+      stock: double.tryParse(_stockController.text) ?? 0,
       unit: _unitController.text.trim().isEmpty ? 'cái' : _unitController.text.trim(),
       imagePath: _imagePathController.text.trim().isEmpty ? null : _imagePathController.text.trim(),
     );
@@ -154,11 +158,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.inventory),
               ),
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               validator: (v) {
                 if (v == null || v.trim().isEmpty) return 'Nhập số lượng';
-                if (int.tryParse(v) == null) return 'Số lượng không hợp lệ';
-                if ((int.tryParse(v) ?? 0) < 0) return 'Số lượng phải >= 0';
+                final stock = double.tryParse(v.trim().replaceAll(',', '.'));
+                if (stock == null) return 'Số lượng không hợp lệ';
+                if (stock < 0) return 'Số lượng phải >= 0';
                 return null;
               },
             ),

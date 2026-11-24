@@ -115,6 +115,7 @@ class _SalesScreenState extends State<SalesScreen> {
   final _searchFocusNode = FocusNode();
   final _searchKeyListenerFocusNode = FocusNode(skipTraversal: true);
   final _tabScrollController = ScrollController();
+  final _cartScrollController = ScrollController();
   final _searchDropdownScrollController = ScrollController();
   final _cartScrollKey = GlobalKey();
   bool _showSearchResults = true;
@@ -191,6 +192,7 @@ class _SalesScreenState extends State<SalesScreen> {
     _searchFocusNode.dispose();
     _searchKeyListenerFocusNode.dispose();
     _tabScrollController.dispose();
+    _cartScrollController.dispose();
     _searchDropdownScrollController.dispose();
     for (final t in _tabs) {
       t.customerController.dispose();
@@ -486,13 +488,13 @@ class _SalesScreenState extends State<SalesScreen> {
     return tab.discountValue.clamp(0, subtotal).toDouble();
   }
 
-  void _upsertCartItem(Product product, {int qty = 1}) {
+  void _upsertCartItem(Product product, {double qty = 1}) {
     // Không phụ thuộc tồn kho: cho phép tăng số lượng tự do.
     const maxQty = 999999;
     final existing = _cart.where((i) => i.productId == product.id).firstOrNull;
     if (existing != null) {
       final requested = existing.quantity + qty;
-      final newQty = requested.clamp(0, maxQty);
+      final newQty = requested.clamp(0, maxQty).toDouble();
       final updated = existing.copyWith(quantity: newQty);
       _cart.removeWhere((i) => i.productId == product.id);
       _cart.insert(0, updated);
@@ -505,9 +507,18 @@ class _SalesScreenState extends State<SalesScreen> {
             productCode: product.code,
             unit: product.unit,
             price: product.price,
-            quantity: qty.clamp(0, maxQty),
+            quantity: qty.clamp(0, maxQty).toDouble(),
           ));
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_cartScrollController.hasClients) {
+        _cartScrollController.animateTo(
+          _cartScrollController.position.minScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   void _handleSearchKey(KeyEvent event) {
@@ -739,8 +750,8 @@ class _SalesScreenState extends State<SalesScreen> {
                     Expanded(
                       child: TextFormField(
                         controller: stockController,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
                         decoration: const InputDecoration(
                           labelText: 'Tồn kho',
                           border: OutlineInputBorder(),
@@ -748,7 +759,7 @@ class _SalesScreenState extends State<SalesScreen> {
                         ),
                         validator: (v) {
                           if (v == null || v.trim().isEmpty) return 'Nhập tồn kho';
-                          final parsed = int.tryParse(v);
+                          final parsed = double.tryParse(v.trim().replaceAll(',', '.'));
                           if (parsed == null) return 'Tồn kho không hợp lệ';
                           if (parsed < 0) return 'Tồn kho phải >= 0';
                           return null;
@@ -793,7 +804,7 @@ class _SalesScreenState extends State<SalesScreen> {
                 name: nameController.text.trim(),
                 code: normalizedCode,
                 price: parseVndPrice(priceController.text) ?? 0,
-                stock: int.tryParse(stockController.text) ?? 0,
+                stock: double.tryParse(stockController.text.trim().replaceAll(',', '.')) ?? 0,
                 unit: unitController.text.trim().isEmpty ? 'cái' : unitController.text.trim(),
               );
               await StorageService.addProduct(newProduct);
@@ -814,13 +825,13 @@ class _SalesScreenState extends State<SalesScreen> {
     return result;
   }
 
-  void _updateCartItem(SaleItem item, int newQty) {
+  void _updateCartItem(SaleItem item, double newQty) {
     // Cho phép giảm về 0 nhưng không xóa dòng, và không giới hạn theo tồn kho.
     const maxQty = 999999;
     setState(() {
       final idx = _cart.indexWhere((i) => i.productId == item.productId);
       if (idx >= 0) {
-        final clamped = newQty.clamp(0, maxQty);
+        final clamped = newQty.clamp(0, maxQty).toDouble();
         _cart[idx] = item.copyWith(quantity: clamped);
       }
     });
@@ -1179,6 +1190,7 @@ class _SalesScreenState extends State<SalesScreen> {
                                   // Tăng minWidth để đủ chỗ cho cột SL rộng hơn, tránh overflow.
                                   final tableWidth = constraints.maxWidth < 860 ? 860.0 : constraints.maxWidth;
                                   return SingleChildScrollView(
+                                    controller: _cartScrollController,
                                     padding: const EdgeInsets.only(bottom: 16),
                                     child: SingleChildScrollView(
                                       scrollDirection: Axis.horizontal,
@@ -1658,7 +1670,7 @@ class _ProductSearchTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Tồn: ${product.stock}',
+                      'Tồn: ${product.stock == product.stock.truncateToDouble() ? product.stock.toInt() : product.stock}',
                       style: TextStyle(fontSize: 11, color: Colors.grey[500]),
                     ),
                   ],
@@ -1708,8 +1720,8 @@ class _QuickTenderBtn extends StatelessWidget {
 }
 
 class _QtyInput extends StatefulWidget {
-  final int value;
-  final ValueChanged<int> onSubmitted;
+  final double value;
+  final ValueChanged<double> onSubmitted;
 
   const _QtyInput({
     required this.value,
@@ -1724,17 +1736,21 @@ class _QtyInputState extends State<_QtyInput> {
   late final TextEditingController _controller;
   final FocusNode _focusNode = FocusNode();
 
+  String _formatQuantity(double value) {
+    return value == value.roundToDouble() ? value.toInt().toString() : value.toString();
+  }
+
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: '${widget.value}');
+    _controller = TextEditingController(text: _formatQuantity(widget.value));
   }
 
   @override
   void didUpdateWidget(covariant _QtyInput oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_focusNode.hasFocus && oldWidget.value != widget.value) {
-      _controller.text = '${widget.value}';
+      _controller.text = _formatQuantity(widget.value);
     }
   }
 
@@ -1746,13 +1762,14 @@ class _QtyInputState extends State<_QtyInput> {
   }
 
   void _applyValue(String raw) {
-    final parsed = int.tryParse(raw.trim());
+    final normalized = raw.trim().replaceAll(',', '.');
+    final parsed = double.tryParse(normalized);
     if (parsed == null) {
-      _controller.text = '${widget.value}';
+      _controller.text = _formatQuantity(widget.value);
       return;
     }
-    final clamped = parsed.clamp(0, 999999);
-    _controller.text = '$clamped';
+    final clamped = parsed.clamp(0, 999999).toDouble();
+    _controller.text = _formatQuantity(clamped);
     widget.onSubmitted(clamped);
   }
 
@@ -1761,10 +1778,10 @@ class _QtyInputState extends State<_QtyInput> {
     return TextField(
       controller: _controller,
       focusNode: _focusNode,
-      keyboardType: TextInputType.number,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textAlign: TextAlign.center,
       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
       decoration: InputDecoration(
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -1777,9 +1794,11 @@ class _QtyInputState extends State<_QtyInput> {
         extentOffset: _controller.text.length,
       ),
       onChanged: (value) {
-        final parsed = int.tryParse(value.trim());
+        final normalized = value.trim().replaceAll(',', '.');
+        if (normalized.isEmpty || normalized == '.') return;
+        final parsed = double.tryParse(normalized);
         if (parsed != null) {
-          final clamped = parsed.clamp(0, 999999);
+          final clamped = parsed.clamp(0, 999999).toDouble();
           widget.onSubmitted(clamped);
         }
       },

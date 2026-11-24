@@ -26,7 +26,7 @@ class ExcelExportService {
         TextCellValue(p.name),
         IntCellValue(p.price.round()),
         IntCellValue(p.costPrice.round()),
-        IntCellValue(p.stock),
+        DoubleCellValue(p.stock),
         TextCellValue(p.unit),
       ]);
     }

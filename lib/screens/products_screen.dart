@@ -212,6 +212,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                     child: TextField(
                       controller: _searchController,
+                      onTap: () {
+                        _searchController.selection = TextSelection(
+                          baseOffset: 0,
+                          extentOffset: _searchController.text.length,
+                        );
+                      },
                       decoration: InputDecoration(
                         hintText: 'Tìm theo tên hoặc mã sản phẩm...',
                         prefixIcon: const Icon(Icons.search),
@@ -276,7 +282,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                     children: [
                                       const SizedBox(height: 4),
                                       SelectableText(
-                                        'Mã: ${product.code} | Tồn: ${product.stock} ${product.unit}',
+                                        'Mã: ${product.code} | Tồn: ${product.stock == product.stock.truncateToDouble() ? product.stock.toInt() : product.stock} ${product.unit}',
                                         maxLines: 1,
                                       ),
                                       Text(
