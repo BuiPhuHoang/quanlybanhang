@@ -55,6 +55,29 @@ class _ProductsScreenState extends State<ProductsScreen> {
     });
   }
 
+  Future<void> _openAddProductScreen({String? initialCode}) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => ProductFormScreen(initialCode: initialCode),
+      ),
+    );
+    if (!mounted) return;
+    _loadProducts();
+  }
+
+  Future<void> _handleBarcodeSubmitted(String value) async {
+    final query = value.trim();
+    if (query.isEmpty) return;
+
+    final exactMatch = _products.where(
+      (product) => product.code.trim().toLowerCase() == query.toLowerCase(),
+    );
+    if (exactMatch.isNotEmpty) return;
+
+    await _openAddProductScreen(initialCode: query);
+  }
+
   Future<void> _importFromExcel() async {
     final messenger = ScaffoldMessenger.of(context);
     final result = await ExcelImportService.pickAndImport();
@@ -141,13 +164,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           IconButton(
             icon: const Icon(Icons.add),
             onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (ctx) => const ProductFormScreen(),
-                ),
-              );
-              _loadProducts();
+              await _openAddProductScreen();
             },
           ),
         ],
@@ -185,13 +202,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       const SizedBox(width: 16),
                       FilledButton.icon(
                         onPressed: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (ctx) => const ProductFormScreen(),
-                            ),
-                          );
-                          _loadProducts();
+                          await _openAddProductScreen();
                         },
                         icon: const Icon(Icons.add),
                         label: const Text('Thêm sản phẩm'),
@@ -212,6 +223,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                     child: TextField(
                       controller: _searchController,
+                      onSubmitted: _handleBarcodeSubmitted,
                       onTap: () {
                         _searchController.selection = TextSelection(
                           baseOffset: 0,
@@ -250,9 +262,48 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   Expanded(
                     child: _filteredProducts.isEmpty
                         ? Center(
-                            child: Text(
-                              'Không tìm thấy sản phẩm',
-                              style: TextStyle(color: Colors.grey[600]),
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.qr_code_scanner,
+                                    size: 64,
+                                    color: Colors.grey[400],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'Không tìm thấy sản phẩm',
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      color: Colors.grey[700],
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Mã/từ khoá "${_searchController.text.trim()}" chưa có trong kho',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: Colors.grey[600]),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  FilledButton.icon(
+                                    onPressed: () => _openAddProductScreen(
+                                      initialCode: _searchController.text.trim(),
+                                    ),
+                                    icon: const Icon(Icons.add),
+                                    label: const Text('Thêm sản phẩm mới'),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: const Color(0xFF2E7D32),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 20,
+                                        vertical: 14,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           )
                         : ListView.builder(

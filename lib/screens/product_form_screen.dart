@@ -8,8 +8,9 @@ import '../utils/vnd_input_formatter.dart';
 
 class ProductFormScreen extends StatefulWidget {
   final Product? product;
+  final String? initialCode;
 
-  const ProductFormScreen({super.key, this.product});
+  const ProductFormScreen({super.key, this.product, this.initialCode});
 
   @override
   State<ProductFormScreen> createState() => _ProductFormScreenState();
@@ -31,7 +32,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     super.initState();
     _isEditing = widget.product != null;
     _nameController = TextEditingController(text: widget.product?.name ?? '');
-    _codeController = TextEditingController(text: widget.product?.code ?? '');
+    _codeController = TextEditingController(
+      text: widget.product?.code ?? widget.initialCode?.trim() ?? '',
+    );
     _priceController = TextEditingController(
       text: _formatPriceForDisplay(widget.product?.price),
     );
